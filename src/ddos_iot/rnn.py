@@ -237,7 +237,8 @@ class RNNClassifier(ClassifierMixin, BaseEstimator):
         return np.concatenate(output)
 
     def predict(self, X):
-        return self.classes_[self.predict_proba(X).argmax(axis=1)]
+        probabilities = self.predict_proba(X)
+        return self.classes_[probabilities.argmax(axis=1)]
 
     def __getstate__(self):
         state = self.__dict__.copy()

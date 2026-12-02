@@ -59,7 +59,8 @@ class RNNTests(unittest.TestCase):
     def test_scaler_uses_only_inner_training_rows(self):
         model = self.model(epochs=1).fit(self.x, self.y)
         fit, _ = train_test_split(np.arange(200), test_size=.2, stratify=self.y, random_state=17)
-        np.testing.assert_allclose(model.scaler_.mean_, self.x.iloc[fit].mean())
+        expected = self.x.iloc[fit].to_numpy(dtype=np.float32).mean(axis=0, dtype=np.float64)
+        np.testing.assert_allclose(model.scaler_.mean_, expected)
 
     def test_external_validation_never_updates_scaler_or_encoder(self):
         validation = self.x + 10000
