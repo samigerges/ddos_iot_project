@@ -1,0 +1,9 @@
+true_label,Benign,BruteForce,DDoS,DoS,Mirai,Recon,Spoofing,WebBased
+Benign,20388,10,0,0,1,3520,2650,1140
+BruteForce,84,0,0,0,0,155,21,59
+DDoS,15,0,851307,2600,375,1568,96,20
+DoS,0,0,660,202430,191,931,25,8
+Mirai,0,0,63,64,66354,229,39,0
+Recon,1438,8,18,29,5,6043,328,943
+Spoofing,2851,3,0,0,0,1376,7150,1030
+WebBased,105,1,0,0,0,193,83,244

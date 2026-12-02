@@ -1,0 +1,59 @@
+{
+  "best_model": "rnn",
+  "class_count": 34,
+  "cv_folds": 0,
+  "cv_preprocessing": "fold",
+  "data_protocol": "existing",
+  "failures": {},
+  "grid_search_enabled": false,
+  "majority_class_baseline": {
+    "accuracy": 0.1533303706246585,
+    "balanced_accuracy": 0.029411764705882353,
+    "label": "DDoS-ICMP_Flood",
+    "macro_f1": 0.007820338210005986,
+    "weighted_f1": 0.04076924210911348
+  },
+  "preprocessing_seconds": 61.95089300000109,
+  "results": [
+    {
+      "accuracy": 0.9708986099344777,
+      "balanced_accuracy": 0.6717856285161835,
+      "best_rounds": 10,
+      "class_count": 34,
+      "cv_macro_f1_mean": null,
+      "cv_macro_f1_std": null,
+      "cv_scoring_device": "cpu",
+      "cv_seconds": 0.0,
+      "early_fit_seconds": 732.1535517000011,
+      "inference_device": "cpu",
+      "inference_seconds": 3.566401800024323,
+      "inference_us_per_sample": 3.0304616302525327,
+      "macro_f1": 0.6117923006650741,
+      "model": "rnn",
+      "predicted_class_count": 33,
+      "refit_seconds": 500.8409306000103,
+      "search_candidates": 0,
+      "selected_feature_count": 23,
+      "selected_rnn_epochs": 30,
+      "selected_rnn_hidden_size": 32,
+      "selected_rnn_learning_rate": 0.001,
+      "test_rows": 1176851,
+      "total_training_seconds": 1232.9944823000114,
+      "training_device": "cpu",
+      "training_rows": 5491971,
+      "training_seconds": 1232.9944823000114,
+      "validation_macro_f1": 0.5996439295185603,
+      "weighted_f1": 0.9736077617271597
+    }
+  ],
+  "saved_models": {
+    "rnn": {
+      "class_count": 34,
+      "evaluation_status": "complete",
+      "path": "C:\\Users\\samy gerges\\projects\\ddos_iot_project-main\\models\\34class_rnn_v1\\rnn\\model.joblib",
+      "saved_at_utc": "2026-11-28T00:10:19.912797+00:00"
+    }
+  },
+  "selection_metric": "validation_macro_f1",
+  "status": "complete"
+}

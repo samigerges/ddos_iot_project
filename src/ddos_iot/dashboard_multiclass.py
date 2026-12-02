@@ -15,7 +15,7 @@ from ddos_iot.attack_families import FAMILY_MEMBERS
 from ddos_iot.dashboard_metrics import add_multiclass_scores, render_evaluation_tables, render_metric_table
 from ddos_iot.dashboard_style import page_header
 from ddos_iot.dashboard_runs import (
-    MODEL_NAMES, build_training_command, discover_runs, read_report,
+    DEFAULT_MODELS, MODEL_NAMES, build_training_command, discover_runs, read_report,
     saved_models, start_training_job, tail_log,
 )
 from ddos_iot.paths import MODELS_DIR, PREDICTIONS_DIR, PROJECT_ROOT, RAW_TEST_FILE, RAW_TRAIN_FILE
@@ -144,7 +144,8 @@ def render_training(num_classes: int) -> None:
         compute, data = st.columns(2, gap="medium")
         with compute:
             st.markdown("#### Models & compute")
-            models = st.multiselect("Models", MODEL_NAMES, default=list(MODEL_NAMES))
+            models = st.multiselect("Models", MODEL_NAMES, default=list(DEFAULT_MODELS))
+            st.caption("RNN requires requirements-rnn.txt and reads each row's features in a fixed order.")
             device = st.selectbox("Training device", ("gpu", "cpu"))
             lightgbm_device = st.selectbox("LightGBM device", ("cpu", "gpu"),
                                       help="CPU avoids the OpenCL failure previously seen on this system.")
@@ -160,6 +161,8 @@ def render_training(num_classes: int) -> None:
                 sampling_target = st.number_input("Paper sampling target", min_value=8, value=5_000_000, step=1000)
                 minimum = st.number_input("Paper minimum samples per family", min_value=1, value=1000, step=100)
         with st.expander("Advanced training settings"):
+            rnn_epochs = st.number_input("Maximum RNN epochs", min_value=1, value=30, step=5)
+            rnn_hidden = st.number_input("RNN hidden size", min_value=1, value=32, step=8)
             cap = st.number_input("Training cap per class (existing protocol; 0 = all)", min_value=0, value=0, step=1000)
             cv_preprocessing = st.selectbox("CV preprocessing", ("train", "fold") if num_classes == 8 else ("fold", "train"))
             st.caption("train follows the paper but can give optimistic CV scores; fold fits preprocessing within each fold.")
@@ -187,7 +190,8 @@ def render_training(num_classes: int) -> None:
                "--gpu-id", str(gpu_id), "--data-protocol", protocol,
                "--train-input-path", str(resolve_path(train_path)), "--test-input-path", str(resolve_path(test_path)),
                "--output-path", str(MODELS_DIR / run_name), "--cv-folds", "5" if cv else "0",
-               "--cv-preprocessing", cv_preprocessing, "--n-estimators", str(estimators)]
+               "--cv-preprocessing", cv_preprocessing, "--n-estimators", str(estimators),
+               "--rnn-epochs", str(rnn_epochs), "--rnn-hidden-size", str(rnn_hidden)]
     if protocol == "paper":
         if cap:
             st.error("Training caps apply only to existing-split mode; use the paper sampling target instead.")

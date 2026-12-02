@@ -6,6 +6,8 @@ import argparse
 from pathlib import Path
 
 from ddos_iot.modeling import run_training
+from ddos_iot.config import BINARY_MODELS
+from ddos_iot.rnn import add_rnn_arguments
 from ddos_iot.utils import configure_logging
 
 
@@ -17,15 +19,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-path", type=Path, default=Path("models/lightgbm"))
     parser.add_argument(
         "--model",
-        choices=(
-            "random_forest",
-            "xgboost",
-            "hist_gradient_boosting",
-            "lightgbm",
-            "naive_bayes",
-        ),
+        choices=BINARY_MODELS,
         default="lightgbm",
     )
+    add_rnn_arguments(parser)
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--random-state", type=int, default=42)
     parser.add_argument("--n-jobs", type=int, default=1)

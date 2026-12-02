@@ -17,7 +17,8 @@ from ddos_iot.artifacts import atomic_output
 from ddos_iot.paths import MODELS_DIR, PROJECT_ROOT
 
 
-MODEL_NAMES = ("xgboost", "lightgbm", "catboost")
+DEFAULT_MODELS = ("xgboost", "lightgbm", "catboost")
+MODEL_NAMES = (*DEFAULT_MODELS, "rnn")
 
 
 def read_report(path: Path) -> dict[str, Any]:

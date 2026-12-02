@@ -37,9 +37,19 @@ from ddos_iot.weighting import balanced_class_weights
 
 LOGGER = logging.getLogger(__name__)
 MODEL_NAMES = ("xgboost", "lightgbm", "catboost")
+SUPPORTED_MODELS = (*MODEL_NAMES, "rnn")
 NUM_CLASSES = 34
 NUM_FEATURES = 46
 GRID_PARAMETERS = ("n_estimators", "learning_rate", "max_depth")
+RNN_GRID_PARAMETERS = ("rnn_epochs", "rnn_learning_rate", "rnn_hidden_size")
+
+
+def grid_parameters(name: str) -> tuple[str, ...]:
+    return RNN_GRID_PARAMETERS if name == "rnn" else GRID_PARAMETERS
+
+
+def training_rounds(name: str, args: Any) -> int:
+    return args.rnn_epochs if name == "rnn" else args.n_estimators
 
 
 def read_schema(path: Path, label_column: str) -> list[str]:
@@ -236,6 +246,13 @@ def scoring_device_for(name: str, args: Any) -> str:
 def build_model(name: str, args: Any, rounds: int, early_stopping: bool) -> Any:
     gpu = device_for(name, args) == "gpu"
     num_classes = args.num_classes
+    if name == "rnn":
+        from ddos_iot.rnn import RNNClassifier, rnn_parameters
+
+        parameters = rnn_parameters(args)
+        parameters["epochs"] = rounds
+        return RNNClassifier(**parameters, validation_fraction=0,
+                             random_state=args.random_state, device="gpu" if gpu else "cpu", gpu_id=args.gpu_id)
     if name == "xgboost":
         from xgboost import XGBClassifier
 
@@ -273,7 +290,9 @@ def build_model(name: str, args: Any, rounds: int, early_stopping: bool) -> Any:
 def fit_model(name: str, model: Any, x: pd.DataFrame, y: np.ndarray, weights: np.ndarray,
               args: Any, validation: tuple[pd.DataFrame, np.ndarray] | None = None) -> None:
     kwargs: dict[str, Any] = {"sample_weight": weights[y]}
-    if name == "xgboost":
+    if name == "rnn" and validation is not None:
+        kwargs.update(validation=validation, validation_weight=weights[validation[1]])
+    elif name == "xgboost":
         kwargs["verbose"] = args.log_period or False
         if validation is not None:
             kwargs.update(eval_set=[validation], sample_weight_eval_set=[weights[validation[1]]])
@@ -300,6 +319,8 @@ def fit_model(name: str, model: Any, x: pd.DataFrame, y: np.ndarray, weights: np
 
 
 def best_rounds(name: str, model: Any, default: int) -> int:
+    if name == "rnn":
+        return int(model.best_epoch_)
     if name == "xgboost":
         return int(model.best_iteration) + 1
     if name == "lightgbm":
@@ -390,7 +411,7 @@ bundle class at its existing module path for compatibility with previous runs.
     bundle = joblib.load(path)
     if not isinstance(bundle, MulticlassBundle):
         raise ValueError("Expected a multiclass model bundle; binary model files use src/predict.py.")
-    if bundle.name not in MODEL_NAMES or len(bundle.encoder.classes_) not in (8, 34):
+    if bundle.name not in SUPPORTED_MODELS or len(bundle.encoder.classes_) not in (8, 34):
         raise ValueError("Unsupported multiclass model or class count in saved bundle.")
     if not bundle.features.columns or not hasattr(bundle.features.scaler, "mean_"):
         raise ValueError("Saved model is missing its fitted feature transformation.")
@@ -422,16 +443,19 @@ omitted parameters in a custom grid stay at their fixed CLI values.
     custom = {}
     if args.param_grid:
         custom = json.loads(args.param_grid.read_text(encoding="utf-8"))
-        if not isinstance(custom, dict) or set(custom) - set(MODEL_NAMES):
-            raise ValueError(f"Parameter grid must be an object keyed by {MODEL_NAMES}.")
+        if not isinstance(custom, dict) or set(custom) - set(SUPPORTED_MODELS):
+            raise ValueError(f"Parameter grid must be an object keyed by {SUPPORTED_MODELS}.")
     grids = {}
     for name in dict.fromkeys(args.models):
-        base = {key: [getattr(args, key)] for key in GRID_PARAMETERS}
+        parameters = grid_parameters(name)
+        base = {key: [getattr(args, key)] for key in parameters}
         if name in custom:
             values = custom[name]
-            if not isinstance(values, dict) or not values or set(values) - set(GRID_PARAMETERS):
-                raise ValueError(f"{name}: grid keys must be chosen from {GRID_PARAMETERS}.")
+            if not isinstance(values, dict) or not values or set(values) - set(parameters):
+                raise ValueError(f"{name}: grid keys must be chosen from {parameters}.")
             grid = {**base, **values}
+        elif name == "rnn":
+            grid = base
         else:
             grid = {**base,
                     "learning_rate": list(dict.fromkeys([args.learning_rate, min(1.0, 2 * args.learning_rate)])),
@@ -440,7 +464,7 @@ omitted parameters in a custom grid stay at their fixed CLI values.
             if not isinstance(values, list) or not values:
                 raise ValueError(f"{name}.{key} must be a nonempty list.")
             for value in values:
-                if key == "learning_rate":
+                if key in ("learning_rate", "rnn_learning_rate"):
                     valid = type(value) in (float, int) and np.isfinite(value) and 0 < value <= 1
                 else:
                     valid = type(value) is int and value > 0
@@ -544,9 +568,9 @@ def grid_search(name: str, x: pd.DataFrame, y: np.ndarray, args: Any,
                 LOGGER.info("%s: fold %s/5, candidate %s/%s %s", name, fold,
                             candidate["candidate"], len(candidates), candidate["params"])
                 try:
-                    model = build_model(name, tuned_args, tuned_args.n_estimators, True)
+                    model = build_model(name, tuned_args, training_rounds(name, tuned_args), True)
                     fit_model(name, model, x_fit, y[fit], weights, tuned_args, (x_valid, y[valid]))
-                    rounds = best_rounds(name, model, tuned_args.n_estimators)
+                    rounds = best_rounds(name, model, training_rounds(name, tuned_args))
                     if args.refit_full:
                         model = None
                         gc.collect()
@@ -662,9 +686,10 @@ def run_multiclass_training(args: Any) -> dict[str, Any]:
     required = set(names) | ({"lightgbm"} if args.feature_selection == "median" else set())
     for name in sorted(required):
         try:
-            importlib.import_module(name)
+            importlib.import_module("torch" if name == "rnn" else name)
         except ImportError as exc:
-            raise ImportError(f"Install dependencies first: python -m pip install -r requirements.txt ({name})") from exc
+            requirements = "requirements-rnn.txt" if name == "rnn" else "requirements.txt"
+            raise ImportError(f"Install dependencies first: python -m pip install -r {requirements} ({name})") from exc
     args.output_path.mkdir(parents=True, exist_ok=True)
     if any((args.output_path / name).exists() for name in names) or (args.output_path / "model_comparison_report.json").exists():
         raise FileExistsError(f"Training outputs already exist in {args.output_path}; choose a new --output-path.")
@@ -716,7 +741,8 @@ def run_multiclass_training(args: Any) -> dict[str, Any]:
                "class_count": num_classes, "args": vars(args), "test_used_for_tuning": False,
                "data_protocol": args.data_protocol, "cv_preprocessing": args.cv_preprocessing,
                "fit_rows": len(fit_indices), "validation_rows": len(valid_indices),
-               "versions": {n: importlib.metadata.version(n) for n in sorted(required | {"numpy", "pandas", "scikit-learn"})}})
+               "versions": {n: importlib.metadata.version("torch" if n == "rnn" else n)
+                            for n in sorted(required | {"numpy", "pandas", "scikit-learn"})}})
     LOGGER.info("Class counts before training:\n%s", counts.to_string())
     transform_indices = np.arange(len(y)) if args.cv_preprocessing == "train" else fit_indices
     transform = fit_features(x.iloc[transform_indices], y[transform_indices], args)
@@ -767,19 +793,21 @@ def run_multiclass_training(args: Any) -> dict[str, Any]:
             cv_start = time.perf_counter()
             search = grid_search(name, x, y, args, grids[name], folder,
                                  shared_transform=transform if args.cv_preprocessing == "train" else None) if args.cv_folds else None
-            selected_params = search["best_params"] if search else {key: getattr(args, key) for key in GRID_PARAMETERS}
+            selected_params = search["best_params"] if search else {key: getattr(args, key) for key in grid_parameters(name)}
             tuned_args = args_with_parameters(args, selected_params)
             cv_scores = search["best_fold_scores"] if search else []
             cv_seconds = time.perf_counter() - cv_start if cv_scores else 0.0
             LOGGER.info("Training final %s: device=%s, selected parameters=%s",
                         name, device_for(name, args), selected_params)
-            model = build_model(name, tuned_args, tuned_args.n_estimators, True)
+            model = build_model(name, tuned_args, training_rounds(name, tuned_args), True)
             timer = time.perf_counter()
             fit_model(name, model, x_fit, y[fit_indices], fit_weights, tuned_args, (x_valid, y[valid_indices]))
             early_fit_seconds = time.perf_counter() - timer
-            rounds = best_rounds(name, model, tuned_args.n_estimators)
+            rounds = best_rounds(name, model, training_rounds(name, tuned_args))
             validation_metrics = evaluate(y[valid_indices], predict_ids(
                 name, model, x_valid, device=scoring_device_for(name, tuned_args), gpu_id=args.gpu_id), num_classes)
+            if name == "rnn":
+                pd.DataFrame(model.history_).to_csv(folder / "early_stopping_history.csv", index=False)
             refit_seconds = 0.0
             if args.refit_full:
                 LOGGER.info("%s: refitting on ALL %s selected training rows for %s rounds", name, len(y), rounds)
@@ -795,6 +823,10 @@ def run_multiclass_training(args: Any) -> dict[str, Any]:
                 model.set_params(device="cpu")
             model_path = folder / "model.joblib"
             save_joblib_atomic(model_path, MulticlassBundle(name, model, transform, encoder))
+            if name == "rnn":
+                from ddos_iot.rnn import save_rnn_history
+
+                save_rnn_history(model, folder)
             saved_models[name] = {"path": str(model_path.resolve()), "class_count": num_classes,
                                   "saved_at_utc": datetime.now(timezone.utc).isoformat(),
                                   "evaluation_status": "pending"}

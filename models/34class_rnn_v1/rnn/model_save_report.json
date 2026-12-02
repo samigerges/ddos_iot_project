@@ -1,0 +1,22 @@
+{
+  "best_rounds": 10,
+  "class_count": 34,
+  "contents": [
+    "trained_model",
+    "selected_features",
+    "fitted_scaler",
+    "label_encoder"
+  ],
+  "evaluation_status": "complete",
+  "model": "rnn",
+  "path": "C:\\Users\\samy gerges\\projects\\ddos_iot_project-main\\models\\34class_rnn_v1\\rnn\\model.joblib",
+  "saved_at_utc": "2026-11-28T00:10:19.912797+00:00",
+  "selected_hyperparameters": {
+    "rnn_epochs": 30,
+    "rnn_hidden_size": 32,
+    "rnn_learning_rate": 0.001
+  },
+  "stage": "final_training_complete",
+  "training_device": "cpu",
+  "training_rows": 5491971
+}

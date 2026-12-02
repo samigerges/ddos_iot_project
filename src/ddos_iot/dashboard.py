@@ -169,6 +169,13 @@ def render_pipeline_runner() -> None:
     top_features = left.number_input("Top features", min_value=1, max_value=100, value=25, step=1)
     rebalance = left.selectbox("Training rebalance", ("undersample", "none", "oversample"))
 
+    from ddos_iot.config import BINARY_DEFAULT_MODELS, BINARY_MODELS
+
+    models = right.multiselect("Models", BINARY_MODELS, default=list(BINARY_DEFAULT_MODELS))
+    if "rnn" in models:
+        right.caption("RNN requires requirements-rnn.txt. Each row's ordered features form one sequence.")
+        rnn_epochs = right.number_input("Maximum RNN epochs", min_value=1, value=30, step=5)
+        rnn_hidden = right.number_input("RNN hidden size", min_value=1, value=32, step=8)
     explain_shap = right.checkbox("Generate SHAP", value=True)
     shap_for_all = right.checkbox("SHAP for all models", value=False)
     no_plots = right.checkbox("Skip plots", value=False)
@@ -250,6 +257,9 @@ def render_pipeline_runner() -> None:
     )
 
     if st.button("Run Training And Comparison", key="run_training_button", type="primary"):
+        if not models:
+            st.error("Select at least one model.")
+            return
         training_command = [
             sys.executable,
             "src/compare_models.py",
@@ -259,7 +269,11 @@ def render_pipeline_runner() -> None:
             output_path,
             "--train-sample-size",
             str(train_sample_size),
+            "--models",
+            *models,
         ]
+        if "rnn" in models:
+            training_command.extend(["--rnn-epochs", str(rnn_epochs), "--rnn-hidden-size", str(rnn_hidden)])
         if explain_shap:
             training_command.append("--explain-shap")
         if shap_for_all:

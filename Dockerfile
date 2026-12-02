@@ -18,8 +18,14 @@ RUN apt-get update \
     && mkdir -p data models outputs tmp .cache/matplotlib \
     && chown -R app:app /app
 
-COPY requirements.txt requirements-docker.txt ./
+COPY requirements.txt requirements-docker.txt requirements-rnn.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-docker.txt
+
+# Keep neural training optional for the hosted/dashboard-only image.
+ARG INSTALL_RNN=false
+RUN if [ "$INSTALL_RNN" = "true" ]; then \
+      python -m pip install --no-cache-dir -r requirements-rnn.txt --index-url https://download.pytorch.org/whl/cpu; \
+    fi
 
 COPY --chown=app:app app.py run.py requirements-paper-reference.txt ./
 COPY --chown=app:app src/ ./src/

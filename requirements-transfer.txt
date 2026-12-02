@@ -1,0 +1,3 @@
+# Optional CyberRoBERTa experiment; install alongside requirements.txt and requirements-rnn.txt.
+transformers>=4.57,<5
+safetensors>=0.6,<1

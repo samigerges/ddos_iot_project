@@ -77,6 +77,70 @@ internal validation scores are not the published held-out test scores. The
 sequential runner preserves stage logs and leaves official tests untouched unless
 `--final-test` is explicitly supplied after development choices are settled.
 
+## Optional RNN classifier
+
+The vanilla PyTorch RNN is available as `rnn` for binary, eight-family, and
+34-label training, comparison, dashboard selection, and saved-model prediction.
+Install its optional runtime in the same Python environment as the project:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-rnn.txt
+.\.venv\Scripts\python.exe src/train.py --model rnn --output-path models/binary_rnn_v1 --rnn-epochs 30
+.\.venv\Scripts\python.exe src/compare_models.py --models lightgbm rnn --output-path models/rnn_comparison_v1
+```
+
+For Docker CPU training, build the optional runtime into the image with
+`docker compose build --build-arg INSTALL_RNN=true`, then start it with
+`docker compose up -d`. The default image omits PyTorch.
+
+These binary commands use the existing processed train/test files. To include
+preprocessing, use `python run.py --models lightgbm rnn --models-output-path models/rnn_full_pipeline_v1`.
+For multiclass:
+
+```powershell
+.\.venv\Scripts\python.exe src/multiclass.py --num-classes 8 --data-protocol existing --models rnn --cv-folds 0 --cv-preprocessing fold --feature-selection none --output-path models/8class_rnn_v1
+.\.venv\Scripts\python.exe src/multiclass.py --num-classes 34 --models rnn --cv-folds 0 --feature-selection none --output-path models/34class_rnn_v1
+```
+
+Existing model defaults are preserved. RNN options include `--rnn-hidden-size`
+(32), `--rnn-num-layers` (1), `--rnn-epochs` (30), `--rnn-batch-size` (512),
+`--rnn-learning-rate` (0.001), and `--rnn-patience` (5). Binary uses
+`--rnn-device cpu|gpu`; multiclass uses the existing `--device` / `--gpu-id`.
+GPU fitting requires a CUDA-enabled PyTorch installation. Saved weights and
+inference use CPU. PyTorch is required to reload and predict with an RNN model.
+
+Each independent row is a sequence of its features in the saved column order,
+with one input value per step, followed by a linear classification head.
+This is a **feature-sequence baseline**, not a model of traffic over time.
+The existing shuffled/resampled data does not preserve temporal windows; a
+temporal RNN requires timestamped, session/device-grouped data and a separate
+split/windowing protocol. Feature order affects this baseline's predictions.
+The implementation uses [PyTorch's Elman RNN](https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html).
+
+The RNN fits its scaler on fitting rows only. Binary reserves a stratified 20%
+of training rows for early stopping; multiclass uses the existing validation
+split and class weights, then optionally refits for the selected epoch count.
+For strict multiclass preprocessing isolation, use `--cv-preprocessing fold`.
+Five-fold tuning supports a separate RNN grid with `rnn_epochs`,
+`rnn_learning_rate`, and `rnn_hidden_size`; its default is one fixed candidate.
+Boosting-round and tree-depth flags do not configure the RNN.
+
+Artifacts use the same `model.joblib`, metrics, confusion matrices, and prediction
+commands as existing models, plus `training_history.csv` and `rnn_training.json`.
+With multiclass refitting enabled, history describes the final refit; the
+validation curve is retained in `early_stopping_history.csv`, and the selected
+epoch count is recorded in `model_save_report.json`.
+SHAP requires the model-agnostic/permutation fallback and a separate training
+background for multiclass. Full-dataset RNN performance has not been established.
+
+## Experimental CyberRoBERTa transfer learning
+
+The isolated [CSV transfer-learning pilot](docs/CYBERROBERTA_TRANSFER.md) compares
+a pretrained CyberRoBERTa encoder, a frozen encoder, random initialization, and
+a tabular baseline on identical small training-only partitions. It is a new
+46-feature CSV adaptation, separate from the paper's NFStream inputs and from
+the dashboard's established models. The official test CSV is not used.
+
 ## Binary Pipeline (the default for run.py and the dashboard)
 
 1. Keep only Benign and DDoS rows.

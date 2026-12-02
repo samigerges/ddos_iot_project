@@ -1,11 +1,12 @@
-"""Train the paper's three boosting models on 34 raw labels or eight attack families."""
+"""Train boosting models or an optional RNN on 34 labels or eight attack families."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from ddos_iot.multiclass import MODEL_NAMES, run_multiclass_training
+from ddos_iot.multiclass import MODEL_NAMES, SUPPORTED_MODELS, run_multiclass_training
+from ddos_iot.rnn import add_rnn_arguments
 from ddos_iot.utils import configure_logging
 
 
@@ -28,7 +29,8 @@ def parse_args(argv: list[str] | None = None, *, default_num_classes: int = 34) 
     parser.add_argument("--test-input-path", type=Path, default=Path("data/raw/test/test.csv"))
     parser.add_argument("--output-path", type=Path)
     parser.add_argument("--label-column", default="label")
-    parser.add_argument("--models", nargs="+", choices=MODEL_NAMES, default=list(MODEL_NAMES))
+    parser.add_argument("--models", nargs="+", choices=SUPPORTED_MODELS, default=list(MODEL_NAMES))
+    add_rnn_arguments(parser, include_device=False)
     parser.add_argument("--device", choices=("cpu", "gpu"), default="cpu",
                         help="Device for every CV/final fit; GPU also enables XGBoost CV prediction on CUDA.")
     parser.add_argument("--lightgbm-device", choices=("cpu", "gpu"), default=None,
@@ -52,7 +54,8 @@ def parse_args(argv: list[str] | None = None, *, default_num_classes: int = 34) 
     parser.add_argument("--cv-folds", type=int, choices=(0, 5), default=5,
                         help="Five-fold grid-search tuning is ON by default; 0 explicitly disables tuning.")
     parser.add_argument("--param-grid", type=Path,
-                        help="JSON grid per model using n_estimators, learning_rate, and max_depth.")
+                        help="JSON grid per model: boosting uses n_estimators/learning_rate/max_depth; "
+                             "RNN uses rnn_epochs/rnn_learning_rate/rnn_hidden_size.")
     parser.add_argument("--refit-full", action=argparse.BooleanOptionalAction, default=True,
                         help="Refit using all selected training rows and validation-selected tree counts.")
     parser.add_argument("--n-jobs", type=int, default=-1)

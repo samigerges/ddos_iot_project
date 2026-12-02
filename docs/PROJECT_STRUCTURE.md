@@ -44,6 +44,11 @@ Keep command-line entry points thin and implementation code inside `src/ddos_iot
 
 Common helpers: `artifacts.py` handles atomic writes; `paths.py` handles shared
 directories; `utils.py` handles logging/JSON; `config.py` holds binary constants.
+`rnn.py` implements the optional PyTorch feature-sequence RNN shared by binary
+and multiclass training, with scaling, weighted loss, early stopping, and portable
+saved weights. It is selected explicitly with `--models rnn` / `--model rnn`;
+the published boosting workflows and their default model lists are preserved.
+See [RNN setup and usage](../README.md#optional-rnn-classifier).
 `dashboard_style.py` provides shared page headers and styling for every workflow;
 `.streamlit/config.toml` defines the light theme and chart palette, including Docker.
 The configurable multiclass grid example is `configs/multiclass_grid.json`.

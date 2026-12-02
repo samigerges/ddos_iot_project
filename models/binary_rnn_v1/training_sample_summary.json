@@ -1,0 +1,10 @@
+{
+  "class_counts": {
+    "0": 126395,
+    "1": 126395
+  },
+  "feature_count": 20,
+  "train_rows_used": 252790,
+  "training_sample_path": "models\\binary_rnn_v1\\training_sample.csv",
+  "training_summary_path": "models\\binary_rnn_v1\\training_sample_summary.json"
+}

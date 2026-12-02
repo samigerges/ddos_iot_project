@@ -6,6 +6,8 @@ import argparse
 from pathlib import Path
 
 from ddos_iot.modeling import run_model_comparison
+from ddos_iot.config import BINARY_MODELS
+from ddos_iot.rnn import add_rnn_arguments
 from ddos_iot.utils import configure_logging
 
 
@@ -18,13 +20,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--models",
         nargs="+",
-        choices=(
-            "random_forest",
-            "xgboost",
-            "hist_gradient_boosting",
-            "lightgbm",
-            "naive_bayes",
-        ),
+        choices=BINARY_MODELS,
         default=(
             "random_forest",
             "xgboost",
@@ -34,6 +30,7 @@ def parse_args() -> argparse.Namespace:
         ),
         help="Models to train and compare.",
     )
+    add_rnn_arguments(parser)
     parser.add_argument(
         "--select-metric",
         choices=("accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"),

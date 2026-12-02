@@ -136,6 +136,12 @@ def sample_training_data(
 def build_model(args: Any) -> Any:
     """Build a configured sklearn estimator."""
 
+    if args.model == "rnn":
+        from ddos_iot.rnn import RNNClassifier, rnn_parameters
+
+        return RNNClassifier(**rnn_parameters(args), random_state=args.random_state,
+                             device=getattr(args, "rnn_device", "cpu"))
+
     if args.model == "random_forest":
         return RandomForestClassifier(
             n_estimators=args.rf_estimators,
@@ -356,6 +362,10 @@ def save_training_artifacts(
     train_predictions.to_csv(output_path / "train_predictions.csv", index=False)
     test_predictions.to_csv(output_path / "test_predictions.csv", index=False)
     feature_importance.to_csv(output_path / "feature_importance.csv", index=False)
+    if args.model == "rnn":
+        from ddos_iot.rnn import save_rnn_history
+
+        save_rnn_history(model, output_path)
     pd.DataFrame(train_metrics["classification_report"]).T.to_csv(
         output_path / "classification_report_train.csv"
     )

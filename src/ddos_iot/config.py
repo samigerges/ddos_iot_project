@@ -17,4 +17,8 @@ ModelName = Literal[
     "hist_gradient_boosting",
     "lightgbm",
     "naive_bayes",
+    "rnn",
 ]
+
+BINARY_DEFAULT_MODELS = ("random_forest", "xgboost", "hist_gradient_boosting", "lightgbm", "naive_bayes")
+BINARY_MODELS = (*BINARY_DEFAULT_MODELS, "rnn")

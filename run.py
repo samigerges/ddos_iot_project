@@ -15,6 +15,8 @@ if str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
 from ddos_iot.modeling import run_model_comparison
+from ddos_iot.config import BINARY_MODELS
+from ddos_iot.rnn import add_rnn_arguments
 from ddos_iot.preprocessing import run_preprocessing
 from ddos_iot.utils import configure_logging
 
@@ -52,7 +54,8 @@ def parse_args() -> argparse.Namespace:
         help="Processed training rows to use after preprocessing. Use 0 to keep all rows.",
     )
 
-    parser.add_argument("--models", nargs="+", choices=DEFAULT_MODELS, default=DEFAULT_MODELS)
+    parser.add_argument("--models", nargs="+", choices=BINARY_MODELS, default=DEFAULT_MODELS)
+    add_rnn_arguments(parser)
     parser.add_argument(
         "--select-metric",
         choices=("accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"),
@@ -127,6 +130,7 @@ def build_model_comparison_args(args: argparse.Namespace) -> Namespace:
         threshold=args.threshold,
         random_state=args.random_state,
         n_jobs=args.n_jobs,
+        **{key: value for key, value in vars(args).items() if key.startswith("rnn_")},
         train_sample_size=args.train_sample_size,
         rf_estimators=args.rf_estimators,
         rf_max_depth=args.rf_max_depth,
