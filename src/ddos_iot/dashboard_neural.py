@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import math
 from pathlib import Path
@@ -36,6 +37,18 @@ def _score(value) -> bool:
     return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1
 
 
+def read_macro_scores(path: Path) -> dict:
+    """Read macro averages from the saved, small classification report."""
+    try:
+        if path.stat().st_size > 2_000_000:
+            return {}
+        with path.open(encoding="utf-8", newline="") as handle:
+            macro = next((row for row in csv.DictReader(handle) if row.get("class") == "macro avg"), {})
+        return {name: float(macro[name]) for name in ("precision", "recall") if macro.get(name)}
+    except (OSError, ValueError, csv.Error):
+        return {}
+
+
 def rnn_results(root: Path) -> pd.DataFrame:
     rows = []
     for task, folder, relative in (
@@ -50,19 +63,24 @@ def rnn_results(root: Path) -> pd.DataFrame:
                 continue
             classification = test.get("classification_report", {})
             macro = classification.get("macro avg", {}) if isinstance(classification, dict) else {}
-            macro_f1 = macro.get("f1-score") if isinstance(macro, dict) else None
+            macro = macro if isinstance(macro, dict) else {}
+            macro_f1 = macro.get("f1-score")
             accuracy, test_rows = test.get("accuracy"), test.get("inference_rows")
             timing = inference_timing(test, binary=True)
         else:
             if report.get("class_count") != int(task.split("-")[0]) or report.get("model") != "rnn":
                 continue
             macro_f1, accuracy, test_rows = report.get("macro_f1"), report.get("accuracy"), report.get("test_rows")
+            macro = read_macro_scores(root / "models" / folder / "rnn/classification_report_test.csv")
             timing = inference_timing(report)
         if not (_score(macro_f1) and _score(accuracy)):
             continue
-        rows.append({"Task": task, "Accuracy": accuracy, "Macro-F1": macro_f1,
+        rows.append({"Task": task, "Accuracy": accuracy,
+                     "Macro-Precision": macro.get("precision") if _score(macro.get("precision")) else None,
+                     "Macro-Recall": macro.get("recall") if _score(macro.get("recall")) else None,
+                     "Macro-F1": macro_f1,
                      **timing, "Evaluated rows": test_rows if type(test_rows) is int and test_rows > 0 else None})
-    return pd.DataFrame(rows, columns=["Task", "Accuracy", "Macro-F1", "Detection (µs/row)",
+    return pd.DataFrame(rows, columns=["Task", "Accuracy", "Macro-Precision", "Macro-Recall", "Macro-F1", "Detection (µs/row)",
                                        "Batch inference (s)", "Evaluated rows"])
 
 
@@ -129,13 +147,14 @@ def render_neural_experiments(root: Path) -> None:
             for column, row in zip(st.columns(len(rnn)), rnn.to_dict("records")):
                 column.metric(f"{row['Task']} RNN Macro-F1", f"{row['Macro-F1']:.2%}")
             display = rnn.copy()
-            for name in ("Accuracy", "Macro-F1"):
-                display[name] = display[name].map(lambda value: f"{value:.2%}")
+            for name in ("Accuracy", "Macro-Precision", "Macro-Recall", "Macro-F1"):
+                display[name] = display[name].map(lambda value: f"{value:.2%}" if _score(value) else "Unavailable")
             st.dataframe(display, hide_index=True, width="stretch", column_config={
                 "Detection (µs/row)": st.column_config.NumberColumn(format="%.3f"),
                 "Batch inference (s)": st.column_config.NumberColumn(format="%.3f"),
             })
-            st.caption("Saved test results for each task. These runs use different datasets and training settings; "
+            st.caption("Precision, recall, and F1 are macro averages, giving each class equal weight. "
+                       "Saved test results for each task. These runs use different datasets and training settings; "
                        "their scores do not replace the selected models above. The RNN reads features within each row, "
                        "rather than traffic over time.")
             st.info("Open Workflows → Run Pipeline to train an RNN. For saved predictions, choose your task → Predict. "
