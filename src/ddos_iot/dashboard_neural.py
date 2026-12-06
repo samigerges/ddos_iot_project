@@ -10,6 +10,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from ddos_iot.dashboard_timing import inference_timing
+
 
 TRANSFER_REPORT = "outputs/transfer/cyberroberta_8class_pilot_v2/report.json"
 TRANSFER_LABELS = {
@@ -50,15 +52,18 @@ def rnn_results(root: Path) -> pd.DataFrame:
             macro = classification.get("macro avg", {}) if isinstance(classification, dict) else {}
             macro_f1 = macro.get("f1-score") if isinstance(macro, dict) else None
             accuracy, test_rows = test.get("accuracy"), test.get("inference_rows")
+            timing = inference_timing(test, binary=True)
         else:
             if report.get("class_count") != int(task.split("-")[0]) or report.get("model") != "rnn":
                 continue
             macro_f1, accuracy, test_rows = report.get("macro_f1"), report.get("accuracy"), report.get("test_rows")
+            timing = inference_timing(report)
         if not (_score(macro_f1) and _score(accuracy)):
             continue
         rows.append({"Task": task, "Accuracy": accuracy, "Macro-F1": macro_f1,
-                     "Evaluated rows": test_rows if type(test_rows) is int and test_rows > 0 else None})
-    return pd.DataFrame(rows, columns=["Task", "Accuracy", "Macro-F1", "Evaluated rows"])
+                     **timing, "Evaluated rows": test_rows if type(test_rows) is int and test_rows > 0 else None})
+    return pd.DataFrame(rows, columns=["Task", "Accuracy", "Macro-F1", "Detection (µs/row)",
+                                       "Batch inference (s)", "Evaluated rows"])
 
 
 def transfer_results(root: Path) -> tuple[dict, pd.DataFrame]:
@@ -96,6 +101,13 @@ def render_binary_rnn_summary(models_root: Path) -> None:
                   ("RNN Macro-F1", macro_f1), ("RNN attack recall", test.get("recall")))
         for column, (label, value) in zip(st.columns(4), values):
             column.metric(label, f"{value:.2%}" if _score(value) else "Unavailable")
+        timing = inference_timing(test, binary=True)
+        if timing["Detection (µs/row)"] is not None:
+            latency, batch = st.columns(2)
+            latency.metric("RNN detection time", f"{timing['Detection (µs/row)']:.3f} µs/row")
+            seconds = timing["Batch inference (s)"]
+            batch.metric("RNN batch inference", f"{seconds:.3f} s" if seconds is not None else "Unavailable")
+            st.caption("Detection time is the recorded average per row during batch inference, excluding training.")
         rows = test.get("inference_rows")
         if type(rows) is int and rows > 0:
             st.caption(f"Saved RNN test evaluation · {rows:,} traffic rows. "
@@ -119,12 +131,20 @@ def render_neural_experiments(root: Path) -> None:
             display = rnn.copy()
             for name in ("Accuracy", "Macro-F1"):
                 display[name] = display[name].map(lambda value: f"{value:.2%}")
-            st.dataframe(display, hide_index=True, width="stretch")
+            st.dataframe(display, hide_index=True, width="stretch", column_config={
+                "Detection (µs/row)": st.column_config.NumberColumn(format="%.3f"),
+                "Batch inference (s)": st.column_config.NumberColumn(format="%.3f"),
+            })
             st.caption("Saved test results for each task. These runs use different datasets and training settings; "
                        "their scores do not replace the selected models above. The RNN reads features within each row, "
                        "rather than traffic over time.")
             st.info("Open Workflows → Run Pipeline to train an RNN. For saved predictions, choose your task → Predict. "
                     "Prediction requires the saved model weights on this computer.")
+
+        from ddos_iot.dashboard_timing import render_detection_comparison
+
+        for task in ("Binary", "8-class", "34-class"):
+            render_detection_comparison(root / "models", task)
 
     report, transfer = transfer_results(root)
     if not transfer.empty:

@@ -99,6 +99,9 @@ def render_overview() -> None:
     from ddos_iot.dashboard_neural import render_binary_rnn_summary
 
     render_binary_rnn_summary(MODEL_COMPARISON_DIR.parent)
+    from ddos_iot.dashboard_timing import render_detection_comparison
+
+    render_detection_comparison(MODEL_COMPARISON_DIR.parent, "Binary", comparison_dir=MODEL_COMPARISON_DIR)
 
     if not raw_files and any(MODEL_COMPARISON_DIR.glob("*/model.joblib")):
         st.info(
@@ -373,6 +376,9 @@ def render_model_comparison_page() -> None:
     from ddos_iot.dashboard_neural import render_binary_rnn_summary
 
     render_binary_rnn_summary(MODEL_COMPARISON_DIR.parent)
+    from ddos_iot.dashboard_timing import render_detection_comparison
+
+    render_detection_comparison(MODEL_COMPARISON_DIR.parent, "Binary", comparison_dir=MODEL_COMPARISON_DIR)
     comparison_path = MODEL_COMPARISON_DIR / "model_comparison.csv"
     report = read_json(MODEL_COMPARISON_DIR / "model_comparison_report.json")
 

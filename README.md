@@ -144,6 +144,12 @@ without the optional PyTorch runtime or locally saved weights.
 Binary's own Overview and Model Comparison also show an RNN results panel.
 Select **RNN · binary_rnn_v1** under Model Comparison to inspect its saved
 metrics and confusion matrices, even on a deployment without model weights.
+Detection-time charts compare RNN and the saved classifiers within each task.
+All per-row timings use microseconds, alongside batch inference seconds,
+evaluated row counts, device (when recorded), and source run. They are historical
+batch averages from separate runs, not controlled latency benchmarks or
+end-to-end network detection times. CyberRoBERTa's interrupted pilot timings
+are excluded from these comparisons.
 
 The isolated [CSV transfer-learning pilot](docs/CYBERROBERTA_TRANSFER.md) compares
 a pretrained CyberRoBERTa encoder, a frozen encoder, random initialization, and

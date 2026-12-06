@@ -16,7 +16,7 @@ from ddos_iot.dashboard_metrics import add_multiclass_scores, render_evaluation_
 from ddos_iot.dashboard_style import page_header
 from ddos_iot.dashboard_runs import (
     DEFAULT_MODELS, MODEL_NAMES, build_training_command, discover_runs, read_report,
-    saved_models, start_training_job, tail_log,
+    run_class_count, saved_models, start_training_job, tail_log,
 )
 from ddos_iot.paths import MODELS_DIR, PREDICTIONS_DIR, PROJECT_ROOT, RAW_TEST_FILE, RAW_TRAIN_FILE
 
@@ -255,6 +255,11 @@ def render_comparison(run: Path | None) -> None:
     if run is None:
         st.info("Train an experiment first to compare models.")
         return
+    from ddos_iot.dashboard_timing import render_detection_comparison
+
+    count = run_class_count(run)
+    if count in (8, 34):
+        render_detection_comparison(run.parent, f"{count}-class", run=run)
     report = read_report(run / "model_comparison_report.json")
     st.caption(f"Best model: {report.get('best_model') or 'not selected yet'} · "
                f"selection criterion: {report.get('selection_metric', 'see experiment metadata')}")
