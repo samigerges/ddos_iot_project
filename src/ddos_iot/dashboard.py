@@ -96,6 +96,10 @@ def render_overview() -> None:
     columns[0].metric("Raw CSV files", len(raw_files))
     columns[1].metric("Best model", best_model_name(best_report))
 
+    from ddos_iot.dashboard_neural import render_binary_rnn_summary
+
+    render_binary_rnn_summary(MODEL_COMPARISON_DIR.parent)
+
     if not raw_files and any(MODEL_COMPARISON_DIR.glob("*/model.joblib")):
         st.info(
             "Saved binary models are available. Training datasets are stored separately. "
@@ -366,11 +370,15 @@ def render_model_comparison_page() -> None:
     """Render model comparison metrics and per-model artifacts."""
 
     page_header("Model Comparison", "Compare test scores and prediction cost, then inspect each model's diagnostics.")
+    from ddos_iot.dashboard_neural import render_binary_rnn_summary
+
+    render_binary_rnn_summary(MODEL_COMPARISON_DIR.parent)
     comparison_path = MODEL_COMPARISON_DIR / "model_comparison.csv"
     report = read_json(MODEL_COMPARISON_DIR / "model_comparison_report.json")
 
     if not comparison_path.exists():
         st.info("No model comparison file exists yet. Run model comparison first.")
+        render_binary_model_details(report)
         return
 
     comparison = pd.read_csv(comparison_path)
@@ -415,12 +423,17 @@ def render_model_comparison_page() -> None:
         )
         st.bar_chart(comparison.set_index("model")[selected_metric])
 
+    render_binary_model_details(report)
+
+
+def render_binary_model_details(report: dict | None) -> None:
+    """Inspect report-only runs as well as runs with a prediction bundle."""
     model_dirs = available_model_dirs()
     if model_dirs:
         st.subheader("Model Details")
         winner = best_model_name(report)
         default_model = next((index for index, folder in enumerate(model_dirs) if folder.name == winner), 0)
-        model_dir = st.selectbox("Model", model_dirs, index=default_model, format_func=lambda path: path.name)
+        model_dir = st.selectbox("Model", model_dirs, index=default_model, format_func=binary_model_label)
         render_model_detail(model_dir)
 
 
@@ -509,7 +522,7 @@ def render_predict_page() -> None:
     """Render prediction controls for processed CSV files."""
 
     page_header("Predict", "Upload processed traffic features and run an existing model.")
-    model_files = sorted(MODEL_COMPARISON_DIR.glob("*/model.joblib"))
+    model_files = available_binary_models()
     if not model_files:
         st.info("No trained model exists yet. Run training or model comparison first.")
         return
@@ -519,7 +532,7 @@ def render_predict_page() -> None:
     right = right.container(border=True, key="panel_binary_predict_shap")
     left.markdown("#### Model & input")
     right.markdown("#### Explanation options")
-    model_path = left.selectbox("Model", model_files, format_func=lambda path: path.parent.name)
+    model_path = left.selectbox("Model", model_files, format_func=binary_model_label)
     uploaded_file = left.file_uploader("Processed CSV", type=["csv"])
     threshold = left.slider("Threshold", min_value=0.0, max_value=1.0, value=0.5, step=0.05)
     explain_local_shap = right.checkbox("Generate local SHAP", value=True)
@@ -866,11 +879,29 @@ def read_processed_split_summary(processed_dir: Path) -> dict[str, Any] | None:
 
 
 def available_model_dirs() -> list[Path]:
-    """Return model directories containing artifacts."""
+    """Return legacy model folders and standalone binary report runs."""
+    folders = sorted(path for path in MODEL_COMPARISON_DIR.iterdir() if path.is_dir()) if MODEL_COMPARISON_DIR.is_dir() else []
+    standalone = []
+    root = MODEL_COMPARISON_DIR.parent
+    if root.is_dir():
+        for folder in root.iterdir():
+            if not folder.is_dir() or folder in folders:
+                continue
+            metadata = read_json(folder / "model_metadata.json")
+            if isinstance(metadata, dict) and metadata.get("target") == "0=Benign, 1=DDoS":
+                standalone.append(folder)
+    return folders + sorted(standalone)
 
-    if not MODEL_COMPARISON_DIR.exists():
-        return []
-    return sorted(path for path in MODEL_COMPARISON_DIR.iterdir() if path.is_dir())
+
+def available_binary_models() -> list[Path]:
+    """Discover comparison bundles and standalone binary runs without unpickling."""
+    return [folder / "model.joblib" for folder in available_model_dirs() if (folder / "model.joblib").is_file()]
+
+
+def binary_model_label(path: Path) -> str:
+    folder = path.parent if path.name == "model.joblib" else path
+    metadata = read_json(folder / "model_metadata.json")
+    return f"RNN · {folder.name}" if isinstance(metadata, dict) and metadata.get("model") == "rnn" else folder.name
 
 
 def render_images(paths: list[Path], columns: int) -> None:

@@ -135,6 +135,16 @@ background for multiclass. Full-dataset RNN performance has not been established
 
 ## Experimental CyberRoBERTa transfer learning
 
+The dashboard Overview shows the saved binary, 8-class, and 34-class RNN results
+and the CyberRoBERTa pilot comparison. These views read small reports without
+loading weights or starting training. Standalone binary model runs, including
+`models/binary_rnn_v1`, are also available under Workflows → Binary → Predict
+when their model bundle is present locally. Published reports remain visible
+without the optional PyTorch runtime or locally saved weights.
+Binary's own Overview and Model Comparison also show an RNN results panel.
+Select **RNN · binary_rnn_v1** under Model Comparison to inspect its saved
+metrics and confusion matrices, even on a deployment without model weights.
+
 The isolated [CSV transfer-learning pilot](docs/CYBERROBERTA_TRANSFER.md) compares
 a pretrained CyberRoBERTa encoder, a frozen encoder, random initialization, and
 a tabular baseline on identical small training-only partitions. It is a new

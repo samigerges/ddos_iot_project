@@ -30,6 +30,7 @@ outputs/
 outputs/**
 !outputs/**/
 !outputs/baseline_audit_v1/audit.json
+!outputs/transfer/cyberroberta_8class_pilot_v2/report.json
 !outputs/experiments/34class_pilot_v1/experiment_report.json
 !outputs/experiments/8class_pilot_v1/experiment_report.json
 !outputs/experiments/8class_v1/experiment_report.json

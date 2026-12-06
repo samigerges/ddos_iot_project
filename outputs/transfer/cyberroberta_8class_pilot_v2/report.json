@@ -1,0 +1,175 @@
+{
+  "protocol": {
+    "task": "8class",
+    "seed": 42,
+    "checkpoint": "C:\\Users\\samy gerges\\projects\\ddos_iot_project-main\\.cache\\cyberroberta\\9b42afeeaa316bc2137e6c1a54b5a0fc51531243",
+    "source_model": "dhai1999/small-model-roberta-models",
+    "revision": "9b42afeeaa316bc2137e6c1a54b5a0fc51531243",
+    "weight_sha256": "041fcc00b090917bcd8c86af310b44aef036c2ede5a03390d8ffbbc55624c3b6",
+    "source": "C:\\Users\\samy gerges\\projects\\ddos_iot_project-main\\data\\raw\\train\\train.csv",
+    "source_sha256": "ede08dc57e57369fcf35a2b1ea81b81bad0a9a2ad91bc08eceb646bd89117b04",
+    "features": [
+      "flow_duration",
+      "Header_Length",
+      "Protocol Type",
+      "Duration",
+      "Rate",
+      "Srate",
+      "Drate",
+      "fin_flag_number",
+      "syn_flag_number",
+      "rst_flag_number",
+      "psh_flag_number",
+      "ack_flag_number",
+      "ece_flag_number",
+      "cwr_flag_number",
+      "ack_count",
+      "syn_count",
+      "fin_count",
+      "urg_count",
+      "rst_count",
+      "HTTP",
+      "HTTPS",
+      "DNS",
+      "Telnet",
+      "SMTP",
+      "SSH",
+      "IRC",
+      "TCP",
+      "UDP",
+      "DHCP",
+      "ARP",
+      "ICMP",
+      "IPv",
+      "LLC",
+      "Tot sum",
+      "Min",
+      "Max",
+      "AVG",
+      "Std",
+      "Tot size",
+      "IAT",
+      "Number",
+      "Magnitue",
+      "Radius",
+      "Covariance",
+      "Variance",
+      "Weight"
+    ],
+    "classes": [
+      "Benign",
+      "BruteForce",
+      "DDoS",
+      "DoS",
+      "Mirai",
+      "Recon",
+      "Spoofing",
+      "WebBased"
+    ],
+    "original_vocab_size": 8000,
+    "vocab_size": 8046,
+    "max_length": 512,
+    "observed_max_lengths": {
+      "train": 350,
+      "validation": 351,
+      "holdout": 353
+    },
+    "special_ids": {
+      "bos_token_id": 2,
+      "eos_token_id": 3,
+      "pad_token_id": 0
+    },
+    "rows": {
+      "train": 512,
+      "validation": 256,
+      "holdout": 512
+    },
+    "data_audit": {
+      "source_rows_scanned": 5491971,
+      "eligible_source_counts": {
+        "Benign": 129538,
+        "BruteForce": 1541,
+        "DDoS": 3998500,
+        "DoS": 950656,
+        "Mirai": 309768,
+        "Recon": 41617,
+        "Spoofing": 57530,
+        "WebBased": 2821
+      },
+      "sampling": "uniform per-class priority reservoir, 4x oversampling then sampled-feature deduplication",
+      "conflicting_feature_hashes_removed": 0
+    },
+    "evaluation_scope": "Balanced pilot holdout drawn solely from the existing training CSV; not official test performance.",
+    "pretraining_overlap": "Unknown: external pretraining includes CICIoT2023 benign PCAPs; source manifests unavailable.",
+    "encoded_overlap_counts": {
+      "train_validation": 0,
+      "train_holdout": 0,
+      "validation_holdout": 0
+    },
+    "adaptation": "46 new CSV feature tokens; training-only StandardScaler; float64 values formatted to 17 significant digits; CLS readout.",
+    "paper_reproduction": false,
+    "source_config_note": "Use tokenizer BOS=2/EOS=3 rather than inconsistent source config BOS=0/EOS=2."
+  },
+  "comparison": [
+    {
+      "mode": "scratch",
+      "validation_macro_f1": 0.10002033450256723,
+      "accuracy": 0.20703125,
+      "balanced_accuracy": 0.20703125,
+      "macro_f1": 0.09930176911308987,
+      "weighted_f1": 0.09930176911308987,
+      "benign_false_positive_rate": 1.0
+    },
+    {
+      "mode": "frozen",
+      "validation_macro_f1": 0.137743950039032,
+      "accuracy": 0.248046875,
+      "balanced_accuracy": 0.248046875,
+      "macro_f1": 0.14934485419691862,
+      "weighted_f1": 0.14934485419691862,
+      "benign_false_positive_rate": 1.0
+    },
+    {
+      "mode": "finetune",
+      "validation_macro_f1": 0.2809777587647418,
+      "accuracy": 0.36328125,
+      "balanced_accuracy": 0.36328125,
+      "macro_f1": 0.2888665124983296,
+      "weighted_f1": 0.2888665124983296,
+      "benign_false_positive_rate": 1.0
+    },
+    {
+      "mode": "tabular_baseline",
+      "validation_macro_f1": 0.843323422265081,
+      "accuracy": 0.806640625,
+      "balanced_accuracy": 0.806640625,
+      "macro_f1": 0.8075289901319851,
+      "weighted_f1": 0.8075289901319851,
+      "benign_false_positive_rate": 0.203125
+    }
+  ],
+  "runtime_versions": {
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2",
+    "safetensors": "0.8.0",
+    "numpy": "2.4.4",
+    "pandas": "3.0.2",
+    "scikit-learn": "1.8.0"
+  },
+  "limitation": "Single-seed, small balanced CSV adaptation pilot. External pretraining overlap unknown. No official test evaluation.",
+  "development_winner": "tabular_baseline",
+  "timing_note": "Elapsed wall times include a host interruption/suspension and are not valid CPU speed benchmarks.",
+  "artifact_verification": {
+    "frozen_encoder_original_tensors_checked": 101,
+    "mismatched_original_tensors": [],
+    "passed": true,
+    "finetuned_changed_original_encoder_tensors": 101,
+    "finetuned_checkpoint_strict_reload": true,
+    "reloaded_logits_shape": [
+      8,
+      8
+    ],
+    "reloaded_logits_finite": true
+  }
+}

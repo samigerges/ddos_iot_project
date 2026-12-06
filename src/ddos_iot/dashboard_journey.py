@@ -94,6 +94,10 @@ def render_journey() -> None:
     _render_task(data, 34, pair[1].macro_f1_mean if pair else None,
                  f"{pair[1].macro_f1_mean - pair[0].macro_f1_mean:+.4f} vs XGBoost" if pair else None)
 
+    from ddos_iot.dashboard_neural import render_neural_experiments
+
+    render_neural_experiments(PROJECT_ROOT)
+
     st.button("Refresh saved progress", key="journey_refresh")
     with st.expander("Full reports"):
         st.caption("Test scores above use binary F1 or multiclass Macro-F1, with separate datasets and protocols.")
